@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      # The "v*" filter above also matches names such as "v1" or "vieja".
+      - name: Check the tag is vMAJOR.MINOR.PATCH
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
+            { echo "::error::Invalid version tag: $GITHUB_REF_NAME"; exit 1; }
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+      VITE_SUPPORT_EMAIL: ${{ vars.VITE_SUPPORT_EMAIL }}
+      VITE_SUPPORT_PHONE: ${{ vars.VITE_SUPPORT_PHONE }}
+      VITE_SUPPORT_HOURS: ${{ vars.VITE_SUPPORT_HOURS }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      # Without these the build would silently ship the mock data.
+      - name: Check required variables
+        run: |
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_APP_URL; do
+            [ -n "${!name}" ] || { echo "::error::Missing repository variable $name"; exit 1; }
+          done
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: cd dist && zip -r "../archivo-algn-web-${GITHUB_REF_NAME}.zip" .
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: archivo-algn-web-*.zip
+          generate_release_notes: true
