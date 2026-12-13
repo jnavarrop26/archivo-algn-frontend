@@ -38,7 +38,8 @@ jobs:
       # Without these the build would silently ship the mock data.
       - name: Check required variables
         run: |
-          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY VITE_APP_URL; do
+          # VITE_APP_URL is optional: without it the app uses the address it is served from.
+          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
             [ -n "${!name}" ] || { echo "::error::Missing repository variable $name"; exit 1; }
           done
       - run: bun install --frozen-lockfile
